@@ -1,6 +1,6 @@
-# Adaptive IAM: Evaluating calibrated authentication policy and human-reviewed authorization with local EVM grants
+# Adaptive identity and access management for zero trust: evaluating risk scoring, human-reviewed authorization and smart-contract grants
 
-**Research manuscript draft — updated 24 October 2026. Authors and affiliations: to be confirmed.** This draft reports checked-in synthetic experiments, observed-log offline studies and implementation evidence, not production deployment results. Measurement dates and executed-source identities remain specific to each artifact. Original supplied papers and reports remain unchanged. Bibliography: [references.bib](references.bib); supporting reading notes: [verified readings](../../research_notes/Adaptive%20IAM%20evidence%20study/readings.md); plain-language methodology and metric definitions: [research guide](../RESEARCH.md).
+**Research manuscript draft — updated 3 December 2026.** Parth Kansal, Anshul Sharma and Vireshwar Singh Tomar, Department of Computer Science Engineering (Information Security), Chandigarh University, Mohali, Punjab, India. A condensed six-page IEEE conference version lives in [ieee/](ieee/README.md). Code, artifacts and reproduction commands: [github.com/parthkansal823/AccessJury](https://github.com/parthkansal823/AccessJury). This draft reports checked-in synthetic experiments, observed-log offline studies and implementation evidence, not production deployment results. Measurement dates and executed-source identities remain specific to each artifact. Original supplied papers and reports remain unchanged. Bibliography: [references.bib](references.bib); supporting reading notes: [verified readings](../../research_notes/Adaptive%20IAM%20evidence%20study/readings.md); plain-language methodology and metric definitions: [research guide](../RESEARCH.md).
 
 ## Abstract
 
@@ -43,6 +43,14 @@ Each resource request uses the session identity and server-selected eligible rev
 $$\sum_{r\in A}w_r > \frac{1}{2}\sum_{r\in R}w_r.$$
 
 The denominator includes uncast reviewer weight. Owner denial vetoes; unresolved requests expire after 48 hours. The requester cannot self-vote. LLM output must satisfy reviewer eligibility and falls back to deterministic selection when invalid or unavailable. No model output can replace these checks. Approval expresses business authorization, not an attack label. ([Server policy](../../backend/app/store.py), [Architecture](../ARCHITECTURE.md))
+
+**Algorithm 1. Server-enforced authentication and authorization** (checked against [main.py](../../backend/app/main.py), [reviewers.py](../../backend/app/reviewers.py) and [store.py](../../backend/app/store.py)).
+
+1. *Login(u, password, context x).* Deny a locked account or an invalid password; five failures within 15 minutes lock the account for 15 minutes. Compute the calibrated score s of `0.4·P_LR(x) + 0.6·P_RF(x)`.
+2. If s ≥ t_H, block. Otherwise, in secure mode, a user without an enrolled factor receives a session limited to factor enrollment. Otherwise, if s ≥ t_L or the user has an enrolled factor, require a single-use factor challenge (120 seconds, at most five attempts, same client context). Otherwise issue a 30-minute session.
+3. *Request(q, resource ρ, duration d).* Require d ≤ the resource's maximum duration and q ≠ the owner. Select the reviewers: the owner plus up to two eligible reviewers. Accept an LLM list only if it names two or three distinct eligible reviewers, includes the owner and excludes q. Store the advisory text label; the request is denied by default after 48 hours.
+4. *Vote(r, approve).* Accept one vote per selected reviewer r ≠ q while the request is pending. Deny on an owner veto. Approve when at least two votes exist, the owner approved and the weighted majority above holds; then create a read grant expiring after d hours and queue its chain mirror. Deny once all reviewers have voted without approval.
+5. *Access(q, ρ).* Allow only with an unexpired local grant that the contract also confirms when chain enforcement is enabled; otherwise deny.
 
 The relying-party website registers exact callbacks, scopes and resource IDs, then performs Authorization Code with S256 PKCE. The website holds state, nonce, verifier, access token and confidential secret on its server, with random HttpOnly cookie keys identifying its sessions. It validates signed identity and calls a client/subject/resource-bound permission endpoint before each protected response. Login consent supplies no resource grant and website tokens carry no console authority. ([SDKs and examples](../INTEGRATION.md))
 
@@ -194,7 +202,7 @@ Figure 3. Left: binary classifier scores from exploratory reanalysis of previous
 
 On 10 October 2026, the isolated Docker test environment passed 11 Python blockchain tests (six boundary tests and five real-RPC flows) and two grouped Solidity/EVM tests. The live cases cover expiry while SQLite still reports active, chain rollback, a fully recomputed database hash chain that passes local verification but fails its EVM checkpoint, fabricated grants without owner quorum, OIDC permission denial during outage and post-revocation denial. Contract assertions also exercise writer restrictions, wrong subject/resource, empty hashes, excessive duration, duplicate grants and unknown revocation. Tests use disposable state; they do not establish production throughput or distributed consensus. ([Python test source](../../backend/tests/test_blockchain.py), [EVM test source](../../blockchain/tests/contract.test.mjs), [Isolated runner](../../deployment/compose.web3-tests.yaml))
 
-A separate live Docker provider smoke flow verified confidential-client PKCE, RS256 identity with nonce/audience/issuer checks, human approval, a confirmed EVM grant, subsequent revocation and client disable. The full project verifier also passed 60 backend tests with five optional live-RPC skips, four history-feature tests, 12 Python SDK tests, 13 Node SDK tests, two contract tests and the frontend build. This verifies the reported local implementation path without claiming protocol certification. ([Verification runner](../../scripts/verify.py), [Provider tests](../../backend/tests/test_oauth.py), [SDK integration](../INTEGRATION.md))
+A separate live Docker provider smoke flow verified confidential-client PKCE, RS256 identity with nonce/audience/issuer checks, human approval, a confirmed EVM grant, subsequent revocation and client disable. A rerun of the project verifier (`python scripts/verify.py`) on 3 December 2026 passed 159 backend tests (eight opt-in skips), 119 script tests (one Windows privilege skip), 63 research-protocol tests, 18 Python and 50 Node relying-party tests, 25 contract/RPC tests and the frontend typecheck/build. The opt-in browser (30 cases) and isolated live-chain API (31 cases) suites were not rerun and last passed on 24 October 2026. This verifies the reported local implementation path without claiming protocol certification. ([Verification runner](../../scripts/verify.py), [Provider tests](../../backend/tests/test_oauth.py), [SDK integration](../INTEGRATION.md))
 
 ### 5.7 Matched controls, external eligibility and additional failures
 
@@ -249,7 +257,7 @@ The common lifetime model assigns zero score to all 126 cold-user test events in
 
 ![Real-authentication model comparison](../../experiments/figures/real-auth-models.png)
 
-Figure 3. Fixed user/computer novelty models on two real releases from the same institution. Exercise counts describe ten correlated retrospective tuples. Alert burden on unlabeled events is not false-positive rate.
+Figure 4. Fixed user/computer novelty models on two real releases from the same institution. Exercise counts describe ten correlated retrospective tuples. Alert burden on unlabeled events is not false-positive rate.
 
 ### 5.11 Actual learned models improve one diagnostic and regress on later workload
 
@@ -267,7 +275,7 @@ The selected configurations adhere more closely to the target on later validatio
 
 ![Real-data training comparison](../../experiments/figures/real-auth-training.png)
 
-Figure 4. Warmup-trained estimators and chronological validation selection on real logs. Workload panels use individual scales; unlabeled alerts are not false positives. The selected model optimizes a validation workload objective.
+Figure 5. Warmup-trained estimators and chronological validation selection on real logs. Workload panels use individual scales; unlabeled alerts are not false positives. The selected model optimizes a validation workload objective.
 
 ### 5.12 Audit proof security checks
 

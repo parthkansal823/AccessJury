@@ -1,0 +1,290 @@
+% IEEE conference version of docs/paper/MANUSCRIPT.md, condensed for a 6-page IEEE
+% two-column limit (IEEE SANKALP 2027, Track 6: Security and IoT).
+% Every number below comes from the frozen artifacts cited in MANUSCRIPT.md; do not edit
+% values without re-checking the corresponding experiments/*.json report.
+% Algorithm 1 mirrors backend/app/main.py (login, requests, votes, access),
+% backend/app/reviewers.py (reviewer selection) and backend/app/store.py (expiry, grants).
+% Compile with pdfLaTeX + BibTeX (Overleaf default). IEEEtran.cls/IEEEtran.bst ship with TeX Live.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+% ---------------------------------------------------------------------------
+% Review mode. The venue does not state whether review is double-blind.
+% \blindtrue hides authors, acknowledgment and the repository link.
+\newif\ifblind
+\blindfalse
+% Public artifact repository; hidden in blind mode because the URL names an author.
+\newcommand{\artifactlink}{\url{https://github.com/parthkansal823/AccessJury}}
+% ---------------------------------------------------------------------------
+
+\begin{document}
+
+\title{Adaptive Identity and Access Management for Zero Trust: Evaluating Risk Scoring, Human-Reviewed Authorization and Smart-Contract Grants}
+
+% Author block matches the authors' Overleaf paper (December 2026).
+\ifblind
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{\textit{Affiliation withheld for review}}}
+\else
+\author{\IEEEauthorblockN{Parth Kansal\IEEEauthorrefmark{1}, Anshul Sharma\IEEEauthorrefmark{1}, Vireshwar Singh Tomar\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Department of Computer Science Engineering (Information Security)\\
+Chandigarh University, Mohali, Punjab, India\\
+Email: parth.kansal823@gmail.com, anshul08062005@gmail.com, vireshwartomar333@gmail.com}}
+\fi
+
+\maketitle
+
+\begin{abstract}
+Adaptive authentication converts probabilistic risk scores into access decisions, each of which trades attack detection against the burden placed on legitimate users. This paper presents Adaptive IAM, a research prototype that separates contextual authentication, human-reviewed resource authorization and OAuth/OIDC website identity, and evaluates it with retained controls and failures. Across five complete synthetic retraining runs, calibration lowers the mean Brier loss from 0.1807 to 0.1134, yet equally tuned raw and calibrated models produce identical rankings and decisions, so the gain lies in probability quality rather than detection. A class-conditional conformal gate raises simulated suspicious-login verification from 79.21\% to 88.89\% at a cost of 15.74 percentage points of friction and degrades under telemetry masking. On 14,275,164 real, deidentified enterprise authentication events, a label-free, validation-selected Isolation Forest flags 7 of 10 listed red-team exercise tuples with 3,507 alerts among 886,214 unlabeled events in a previously inspected window, but increases alert workload on both unlabeled 2014 slices; without verified negatives, no accuracy or false-positive rate is claimed. Passkey and TOTP verification, owner-and-quorum authorization, smart-contract grants, audit inclusion proofs and a four-validator QBFT network supply controlled failure-state evidence, and no model can grant access.
+\end{abstract}
+
+\begin{IEEEkeywords}
+risk-based authentication, identity and access management, probability calibration, conformal prediction, human-in-the-loop authorization, OpenID Connect, smart contracts
+\end{IEEEkeywords}
+
+\section{Introduction}
+Credential theft remains one of the most common routes into enterprise systems, because a static credential check cannot distinguish an attacker holding a valid password from the legitimate user. Risk-based authentication (RBA) scores the context of each login and requests additional verification when the score is high~\cite{wiefling2023pump}, and zero-trust architecture further separates authentication from resource-specific authorization~\cite{rose2020zerotrust}. A risk score, however, matters only through the decisions it drives: thresholds trade suspicious-login detection against legitimate friction, and gains in probability quality, ranking and policy outcomes need not coincide.
+
+An earlier design proposal for this project combined contextual risk scoring, natural-language checks on access justifications, LLM-assisted reviewer selection, weighted human voting and blockchain-backed timed grants, and projected 85--92\% risk-scoring accuracy from related systems. This paper implements that design and replaces the projections with measured evidence and explicit trust boundaries. We ask whether calibration affects classification and authentication policy differently (RQ1), whether validation objectives and uncertainty sets transfer to shifted or later events, including real enterprise logs (RQ2), and how identity, reviewer authority and grant enforcement can be composed so that no advisory model can grant access (RQ3). Our contributions are:
+\begin{itemize}
+\item an executable IAM prototype in which only the server holds authority, combining verified passkey/TOTP authentication, owner-and-quorum authorization with expiring grants (Algorithm~\ref{alg:access}), a constrained OIDC provider, a hash-chained audit log and optional smart-contract grants;
+\item matched calibration controls over five complete refits and a conformal uncertainty gate evaluated under four fixed shift conditions;
+\item a study of 14.3 million real authentication events comparing count-based, backoff/decay and Isolation Forest novelty models under label-free chronological selection;
+\item a record of negative results---rejected candidates, ineligible label sets, workload regressions and failure-state tests---with frozen artifacts for reproduction.
+\end{itemize}
+We do not claim a first system or a universally superior method.
+
+\section{Related Work}
+The NIST zero-trust architecture~\cite{rose2020zerotrust} motivates our separation of a login decision from an independent, expiring resource grant, although we claim no compliance. Wiefling et al.~\cite{wiefling2023pump} analyzed RBA configurations on a large online service and released a synthesized login corpus~\cite{rbadataset}; their work motivates reporting detection together with friction. LLMAC~\cite{zisad2026llmac} applies LLM reasoning to access-control policy and reports 98.5\% accuracy on its authors' synthetic scenarios; because the task and labels differ, the figures are not comparable, and we restrict language models to an advisory role. OAuth security guidance~\cite{rfc9700}, PKCE~\cite{rfc7636} and OpenID Connect Core~\cite{openidcore} define the protocol properties that our provider implements for a limited, uncertified code-flow subset. Heard and Rubin-Delanchy~\cite{heard2016dirichlet} model authentication-network connections and discuss incomplete exercise labels; our backoff and decay scores are simpler marginal baselines. Conformal prediction~\cite{angelopoulos2021gentle} and its covariate-shift extension~\cite{tibshirani2019covariate} frame the uncertainty study.
+
+\section{System Design and Trust Boundary}
+\subsection{Authentication}
+A React console submits bounded inputs to a FastAPI service backed by SQLite. The service verifies passwords, stores only hashed opaque session tokens and applies the login policy of Algorithm~\ref{alg:access}, in which a medium score or any enrolled factor requires a verified passkey, TOTP code or single-use recovery code. Secure mode additionally rejects the public demonstration password and ignores tester-supplied context. Changes in the server-observed address or User-Agent and persistent password-failure spikes trigger renewed verification, and session expiry, revocation or step-up removes downstream website-token authority. These signals are not trusted device telemetry.
+
+\begin{algorithm}[t]
+\caption{Server-Enforced Authentication and Authorization}
+\label{alg:access}
+\footnotesize
+\begin{algorithmic}[1]
+\STATE \textbf{Login}$(u,\pi)$ with context $x$; thresholds $t_L<t_H$
+\IF{$u$ is locked \OR $\pi$ is invalid}
+\STATE \textbf{deny}; five failures in 15~min lock $u$ for 15~min
+\ENDIF
+\STATE $s\leftarrow$ calibrated $0.4\,P_{\mathrm{LR}}(x)+0.6\,P_{\mathrm{RF}}(x)$
+\IF{$s\ge t_H$}
+\STATE \textbf{block}
+\ELSIF{secure mode \AND $u$ has no enrolled factor}
+\STATE issue a session limited to factor enrollment
+\ELSIF{$s\ge t_L$ \OR $u$ has an enrolled factor}
+\STATE require a single-use factor challenge (120~s, $\le 5$ tries)
+\ELSE
+\STATE issue a 30-minute session
+\ENDIF
+\STATE \textbf{Request}$(q,\rho,d)$ with $d\le d_{\max}(\rho)$ and $q\neq o_\rho$
+\STATE $R\leftarrow\{o_\rho\}\cup$ up to two eligible reviewers; accept an LLM list only if it names 2--3 distinct eligible reviewers, includes $o_\rho$ and excludes $q$
+\STATE store the advisory text label; deny by default after 48~h
+\STATE \textbf{Vote}$(r,a)$, accepted once per $r\in R\setminus\{q\}$ while pending
+\IF{$o_\rho$ has denied}
+\STATE \textbf{deny} (owner veto)
+\ELSIF{$|V|\ge 2$ \AND $o_\rho$ has approved \AND \eqref{eq:quorum} holds}
+\STATE create a read grant expiring after $d$~h; queue its chain mirror
+\ELSIF{every reviewer in $R$ has voted}
+\STATE \textbf{deny}
+\ENDIF
+\STATE \textbf{Access}$(q,\rho)$: \textbf{allow} only with an unexpired local grant that the contract confirms when chain enforcement is enabled; otherwise \textbf{deny}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Human-Reviewed Authorization}
+Each access request carries the requester's session identity, the target resource and a duration within the resource's limit. The server selects a reviewer set $R$ consisting of the resource owner $o_\rho$ and up to two other eligible reviewers; the requester is never eligible, and an owner cannot request their own resource. The owner carries weight $w=1.5$ and every other reviewer $w=1.0$. With $A$ denoting the approving reviewers, approval requires the owner's approval, at least two votes and
+\begin{equation}
+\textstyle\sum_{r\in A} w_r > \frac{1}{2}\sum_{r\in R} w_r ,
+\label{eq:quorum}
+\end{equation}
+so uncast weight counts against approval. An owner denial is a veto, and a request is denied once all reviewers have voted without a majority or after 48~h without resolution. An optional local LLM may propose the reviewers, but the server accepts the proposal only under the constraints of Algorithm~\ref{alg:access} and otherwise applies deterministic selection. The justification text is never sent to the LLM, and its classifier label remains advisory. An approval records a business decision and is never treated as an attack label.
+
+\subsection{Website Identity}
+A relying-party website registers exact callbacks, scopes and resource identifiers and performs the Authorization Code flow with S256 PKCE~\cite{rfc7636}. Its state, nonce, verifier, tokens and client secret stay on the website server behind random HttpOnly cookie keys. Before every protected response, the website validates the signed ID token and calls a permission endpoint bound to client, subject and resource. Login consent grants no resource access, and website tokens carry no console authority.
+
+\subsection{Audit Chain and Smart-Contract Grants}
+The SQLite audit log links each event to its predecessor through canonical SHA-256 hashes, which provides local tamper evidence rather than a tamper-proof store. Optionally, a Solidity registry on a local Ethereum-compatible chain~\cite{ethereumcontracts} receives hash checkpoints and hashed subject--resource grants from a single trusted writer. A retryable outbox mirrors a grant only after its creation has been anchored and its owner-and-quorum approval verified. With chain enforcement enabled, access requires both a valid local grant and the matching contract grant and is denied on RPC failure, mismatch, expiry or revocation; revocation removes local authority immediately. Audit prefixes of at most 256 events are also committed to append-only batch manifests with the RFC~9162 tree construction~\cite{rfc9162}, so that a reviewer can verify hash-only inclusion proofs offline and optionally anchor their roots. No Certificate Transparency protocol, gas saving or decentralized trust is claimed.
+
+An optional four-validator Besu QBFT network can replace the development chain. An isolated signer may submit only checkpoint, grant and revoke operations, and live access requires three responsive validators that agree on a recent block, but all validators share one host and administrator. The Docker deployment uses an internal RPC bridge, non-root users, read-only filesystems, dropped capabilities and loopback-only ports~\cite{dockersecurity}, which reduces exposure without establishing independence from the host administrator.
+
+\section{Experimental Method}
+\subsection{Synthetic Login Data}
+The main dataset contains 10,000 events generated with seed 20261009, each with ten normalized features: device and location unfamiliarity, VPN use, failed attempts, hour deviation, login velocity, account youth, travel distance, resource sensitivity and prior risk. A latent logit $z(x)$ combines linear terms with device--location and VPN--hour interactions, and labels are sampled as
+\begin{equation}
+p(y{=}1\mid x)=0.015+0.97\,\sigma\bigl(z(x)\bigr),\qquad y\sim\mathrm{Bernoulli}(p).
+\end{equation}
+The labels are not copied from runtime thresholds, but they share a designed relationship with the features and do not reproduce real attack behavior. A seeded permutation yields 6,000 training, 1,000 calibration, 1,000 selection and 2,000 test events (17.5\% suspicious in test), and preprocessing is fitted on training data only.
+
+\subsection{Models, Calibration and Thresholds}
+The baseline inherited from the proposal blends logistic regression (LR) and a random forest (RF):
+\begin{equation}
+s(x)=0.4\,P_{\mathrm{LR}}(y{=}1\mid x)+0.6\,P_{\mathrm{RF}}(y{=}1\mid x).
+\end{equation}
+LR uses standardized features, balanced weights and $C=0.7$; the RF uses 100 trees of depth 10 with a minimum leaf size of 12. Interaction features are kept only if they improve selection ROC-AUC (they do not), and a sigmoid calibrator~\cite{sklearncalibration} fitted on the calibration partition is kept only after it lowers the selection Brier loss. The classification threshold $t_C$ maximizes selection F1 on a 0.05--0.75 grid (0.5 for the baseline). The authentication policy instead uses a challenge threshold $t_L$ that reaches at least 80\% suspicious detection on validation data and a block threshold $t_H=0.7$ (baseline $0.3/0.7$); no setting is chosen on test data. For a probability $p$, detection and legitimate friction are
+\begin{equation}
+D=P(p\ge t_L\mid y{=}1),\qquad F=P(p\ge t_L\mid y{=}0),
+\end{equation}
+so suspicious logins are allowed directly at rate $1-D$ and benign logins are blocked at rate $P(p\ge t_H\mid y{=}0)$. Because Brier loss mixes reliability and discrimination, we also report a fixed ten-bin expected calibration error (ECE).
+
+\subsection{Matched Controls and Uncertainty}
+Seeds 20261020--20261024 each generate 10,000 new events and refit the complete protocol, giving raw and calibrated probabilities identical validation-F1 tuning and the same validation detection target; the raw 0.7 block cutoff is mapped through the sigmoid. A paired, class-stratified bootstrap with 1,000 repetitions gives percentile 95\% intervals on the main test set. A separately frozen protocol refits seeds 20261101--20261105 with an additional 2,000-event conformal-calibration partition and a 2,000-event IID test set. With nonconformity equal to one minus the true-label probability and rank $\lceil (n+1)(1-\alpha)\rceil$ at $\alpha=0.1$~\cite{angelopoulos2021gentle}, we build marginal and class-conditional prediction sets. A gate may directly allow an event only if the baseline allows it and its set is exactly \{legitimate\}, so it can add but never remove verification. Four fixed conditions are tested: IID data, a remote-work covariate shift, paired 50\% telemetry masking and a label-prevalence shift; the weighted covariate-shift correction~\cite{tibshirani2019covariate} is not implemented.
+
+\subsection{Public RBA Corpus}
+We use a 200,000-row prefix of the creator-synthesized RBA corpus~\cite{rbadataset} under chronological 60/10/10/20 and user-disjoint partitions, each of which must contain both classes, and keep Attack-IP proxy labels distinct from account takeover. A later code review found that equal-timestamp events could share history across partitions; the corrected protocol has not yet been measured, so these proxy results are historical.
+
+\subsection{Real Enterprise Logs}
+The real-log study uses deidentified authentication records from Kent's 2015 LANL dataset~\cite{kent2015lanl}, acquired as a bounded prefix. We retain human-source LogOn events, group equal timestamps, compute features only from strictly earlier seconds and split source time 50/25/25 into warmup, validation and test periods. Recall counts distinct time/user/source/destination tuples from the red-team exercise reference. The prefix endpoint was informed by a public exercise example, so the window is targeted and retrospective, and unlisted events remain unlabeled, which rules out accuracy, precision, false-positive rate and AUROC. Two nonoverlapping, unlabeled slices of the 2014 LANL release~\cite{kent2014auth} from the same institution support workload and cold-start analysis.
+
+We compare (i) source/destination edge baselines (new user/source, new user/destination and edge-frequency surprise); (ii) user--computer count models, namely lifetime surprise, a smoothed global backoff
+\begin{equation}
+p_G=\frac{c_g+1}{N+2},\quad p_U=\frac{c_{u,g}+8\,p_G}{c_u+8},\quad \mathrm{score}=-\ln p_U
+\end{equation}
+for computer $g$ and user $u$, and the same backoff with a one-day half-life, all marginal propensity scores rather than attack probabilities; and (iii) Isolation Forests~\cite{sklearnisolation} with 100 trees, fitted on a seeded reservoir of at most 30,000 warmup vectors per slice with nine past-only relative features. The grid crosses \texttt{max\_samples} $\in\{128,256,512\}$ with \texttt{max\_features} $\in\{0.75,1.0\}$ against a fixed $(256,1.0)$ control. Selection uses no labels: the first half of validation sets each candidate's conservative 1\% threshold, the second half selects the smallest deviation from that budget, and the chosen threshold is recalibrated on all validation data and frozen. The objective is budget stability, not detection, and every threshold permits at most 1\% validation alerts.
+
+\subsection{Justification Text Diagnostics}
+The text benchmark generates 2,000 requests from disjoint template groups (1,200/400/400). The original TF-IDF and multinomial naive Bayes (NB) classifier at threshold 0.5 is retained; an exploratory reanalysis tunes its threshold for validation macro-F1 and tests a balanced word/character TF-IDF logistic model, kept only if it improves validation macro-F1 without more legitimate flags. The runtime abstains below 0.65 class support. After freezing, 32 manually authored cases (negation, quoted threats, exfiltration, prompt injection, Hindi/Hinglish) and 18 translated diagnostics probe failure modes; their labels reflect the authors' expectations, and independent human labels are pending.
+
+\section{Results}
+\label{sec:results}
+\subsection{Calibration Improves Probabilities, Not Ranking}
+Table~\ref{tab:main} reports the main fit. The calibrated candidate improves accuracy and Brier loss, but a majority-class baseline already reaches 82.50\% accuracy with zero recall, so accuracy alone does not indicate better detection, and ROC-AUC is unchanged, as expected from monotonic calibration. The selected policy accepts slightly lower detection for lower friction. Retaining the old $0.3/0.7$ cutoffs after calibration would cut friction to 7.76\% but admit 58.86\% of suspicious logins directly, so that ablation is rejected. Bootstrap differences (candidate minus baseline) are $+0.0117$ $[-0.0178, +0.0412]$ for F1, $-0.0581$ $[-0.0626, -0.0539]$ for Brier loss, $-2.86$ $[-4.57, -1.14]$ points for detection and $-5.03$ $[-6.00, -3.94]$ points for friction; the F1 gain is therefore not distinguishable from zero. In an independent model-family study (seed 20261509, 12,000 events), validation again retains the calibrated blend, whose test detection of 78.47\% misses the 80\% target at 46.32\% friction.
+
+\begin{table}[t]
+\caption{Single-Fit Held-Out Results (2,000 Synthetic Test Events)}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Metric & Raw blend & Calibrated & Cal.\ $0.3/0.7^{\dagger}$ \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Classification}} \\
+Accuracy & 74.90\% & 81.50\% & -- \\
+Suspicious precision & 37.33\% & 47.27\% & -- \\
+Suspicious recall & 64.00\% & 49.43\% & -- \\
+F1 & 0.4716 & 0.4832 & -- \\
+ROC-AUC & 0.7743 & 0.7743 & -- \\
+Brier loss & 0.1747 & 0.1165 & -- \\
+Threshold $t_C$ & 0.50 & 0.26 & -- \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Authentication policy}} \\
+Thresholds $t_L/t_H$ & 0.3/0.7 & 0.1053/0.7 & 0.3/0.7 \\
+Detection $D$ & 86.86\% & 84.00\% & 41.14\% \\
+Direct suspicious allow & 13.14\% & 16.00\% & 58.86\% \\
+Legitimate friction $F$ & 56.48\% & 51.45\% & 7.76\% \\
+Benign block & 4.18\% & 0.00\% & 0.00\% \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^{\dagger}$Rejected ablation: calibrated scores with unchanged cutoffs; not deployed.}
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Five Complete Refits: Mean Held-Out Metrics Under Equal Tuning}
+\label{tab:fivefit}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Metric & Raw blend & Calibrated blend \\
+\midrule
+Brier loss & 0.1807 & 0.1134 \\
+Fixed ten-bin ECE & 0.2482 & 0.0217 \\
+Average precision & 0.4953 & 0.4953 \\
+F1 & 0.4622 & 0.4622 \\
+Detection $D$ & 86.99\% & 86.99\% \\
+Legitimate friction $F$ & 58.93\% & 58.93\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:fivefit} isolates the cause. Under equal tuning, raw and calibrated probabilities produce identical classification, challenge and block decisions in every fit, so calibration improves probability estimates without improving ranking or matched-policy outcomes. The fixed proposal threshold yields a mean F1 of 0.4499, showing that threshold tuning explains the F1 difference. The separate 80\%-validation policy attains only 77.00\% mean test detection (range 70.00--81.49\%).
+
+\subsection{Uncertainty Gates Trade Friction for Detection}
+Fig.~\ref{fig:uncertainty} summarizes the five fresh fits. On IID data, the class-conditional gate raises suspicious verification from 79.21\% to 88.89\% and legitimate friction from 46.82\% to 62.56\% ($+9.68$ and $+15.74$ points). The marginal gate changes no decision in any condition: its 90.46\% overall IID coverage conceals a suspicious-class coverage of only 44.21\%. Under telemetry masking, baseline verification falls to 45.07\% and the class-conditional gate reaches only 58.44\%, allowing 41.56\% of simulator-suspicious events directly. The remote-work shift yields 96.01\% verification, but at 79.32\% friction and 84.89\% overall coverage, while label-shift coverage stays near its target under the constructed invariant $X\mid Y$ assumption. These results characterize stress behavior, not an improved classifier.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{uncertainty-study.pdf}
+\caption{Conformal uncertainty gates on five fresh synthetic fits under four fixed test conditions (bars show seed means and error bars the sample standard deviation). Gates can only add verification. Marginal sets carry no class-specific coverage target, and distribution shift provides no general coverage guarantee. Synthetic evidence, not deployment performance.}
+\label{fig:uncertainty}
+\end{figure*}
+
+\subsection{Public RBA Labels Are Ineligible for Takeover}
+Only three prefix rows are takeover-positive (3/0/0/0 across the chronological and 1/0/1/1 across the user-disjoint partitions), so both takeover studies decline to score. For the Attack-IP proxy, F1 rises from 0.0873 to 0.1405 chronologically but falls from 0.1557 to 0.1546 under user separation, with ROC-AUC of 0.5828 and 0.5039, and the calibrated $0.3/0.7$ cutoffs allow every test event. These proxy scores do not measure takeover detection.
+
+\subsection{Real Logs: Exercise Recall Versus Workload}
+The 2015 acquisition scans 37,752,359 rows and retains 4,394,776 LogOn events (2,030,503 warmup, 1,478,049 validation and 886,224 test). The test window holds 10 of the 715 listed exercise tuples and 886,214 unlabeled events, and the 2014 slices add 4,909,698 and 4,970,690 events, for 14,275,164 in total.
+
+\begin{table}[t]
+\caption{Real-Log Novelty Models: Exercise Recall and Unlabeled Alert Burden}
+\label{tab:reallogs}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcrrr@{}}
+\toprule
+ & 2015 & \multicolumn{3}{c}{Alerts / unlabeled (\%)} \\
+\cmidrule(l){3-5}
+Model & recall & 2015 & 2014-A & 2014-B \\
+\midrule
+New user/source & 3/10 & 0.053 & -- & -- \\
+Edge-frequency surprise & 8/10 & 0.845 & -- & -- \\
+\midrule
+Lifetime user/computer & 6/10 & 0.949 & 1.139 & 1.359 \\
+Global backoff & 7/10 & 0.652 & 1.584 & 1.702 \\
+Backoff + one-day decay & 7/10 & 0.640 & 1.524 & 1.641 \\
+Isolation Forest, fixed & 6/10 & 0.399 & 1.746 & 1.999 \\
+Isolation Forest, selected & 7/10 & 0.396 & 1.981 & 2.324 \\
+\bottomrule
+\multicolumn{5}{@{}p{0.96\columnwidth}@{}}{\scriptsize Denominators: 886,214 (2015), 1,543,498 (2014-A) and 1,444,695 (2014-B) unlabeled test events. Rows 1--2 use source/destination edges, which carry more information than the user/computer rows. Recall counts ten correlated retrospective tuples; unlabeled alerts are not false positives.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:reallogs} separates exercise recall from workload. The new user/destination rule raises no alerts because its top validation tie alone exceeds the 1\% budget, and edge-frequency surprise flags the most tuples at a higher burden. Global backoff recalls one more tuple than the lifetime control in 2015 with fewer alerts but raises the burden on both 2014 slices. The lifetime model scores every cold user zero (126 test events in 2015 and 492 in 2014-A); backoff removes these forced zeros but alerts on 484 of the 492 (98.37\%), and no 2015 cold-user event matches a listed tuple. The selected forests, $(128,0.75)$ for 2015 and 2014-A and $(512,0.75)$ for 2014-B, track the validation budget more closely than the fixed control yet raise test alerts on both unlabeled slices, from 26,948 to 30,574 and from 28,880 to 33,576; validation stability therefore does not guarantee future budget adherence. In 2015 the selected forest flags seven tuples with 3,507 unlabeled alerts against six with 3,533 for the fixed forest, a comparison that does not isolate the forest's causal contribution because features and score families differ. No parameter was changed after test inspection.
+
+\subsection{Justification Text: Thresholds, Abstention and False Flags}
+On the previously reported template test, the original NB flags only 1 of 160 suspicious requests (recall 0.625\%, F1 0.0124). Tuning its threshold to 0.16 on validation data raises recall to 52.50\% and F1 to 0.6885 while the Brier loss remains 0.2739, so the gain reflects a changed decision rather than better probabilities. The logistic candidate scores perfectly on the held-out template groups but fails its validation gate (macro-F1 0.6970 against 0.7847; legitimate flag rate 50\% against 0.83\%) and is rejected. Because the benchmark had been observed before the reanalysis, these gains remain exploratory. On the 32 authored cases, the frozen runtime flags 12 of 16 author-suspicious cases, falsely flags 2 of 16 author-benign cases and abstains on 7 (78.125\% definitive coverage); on the 18 translated diagnostics, it flags 5 of 9 suspicious and 4 of 9 benign items and abstains on all six Hindi items. Every request still requires human owner-and-quorum approval.
+
+\subsection{Failure-State Enforcement}
+In an isolated Docker environment on 10 October 2026, 11 Python blockchain tests (six boundary tests and five live-RPC flows) and two grouped Solidity/EVM tests passed. The live cases cover expiry while SQLite still reports a grant as active, chain rollback, a recomputed audit chain that passes local verification but fails its EVM checkpoint, fabricated grants without quorum, OIDC permission denial during an RPC outage and denial after revocation. A provider smoke flow verified confidential-client PKCE, RS256 ID tokens with nonce, audience and issuer checks, human approval, a confirmed contract grant, revocation and client disablement, and twenty audit-proof cases pass, including two live HTTP-to-EVM flows that reject modified history and unavailable RPC. A rerun of the project verifier on 3 December 2026 passed 159 backend, 119 script, 63 research-protocol, 68 relying-party and 25 contract tests and the frontend build.
+
+In the QBFT study, existing access and new anchors are confirmed with one validator stopped and denied with two stopped; the block height remains at 21 during the recorded two-node outage, and recovery and revocation are then confirmed. Six signer-submission-to-receipt confirmations have a median of 1010.4~ms (range 769.1--1415.8~ms). Because the signer submits through a single validator, that validator's failure can interrupt writes. These are crash tests on one administrative host, not Byzantine, wide-area or throughput evaluations.
+
+\section{Limitations and Ethics}
+\emph{Synthetic evidence.} One author-designed generator underlies the main, five-fit and uncertainty studies, so the results cannot establish validity across organizations; the bootstrap is conditional on one model without multiplicity correction, and validation data are reused for several selections.
+
+\emph{Real and external data.} The RBA corpus is creator-synthesized and lacks usable takeover labels. The LANL studies cover one institution, the 2015 window is targeted and retrospective with ten correlated tuples, and without verified negatives the alert burden cannot be read as a false-positive rate.
+
+\emph{Implementation.} Local SDK, provider, software-passkey and contract tests verify functional and cryptographic failure states, not OIDC certification or resistance to organizational attacks. The development chain retains an unlocked writer, and the QBFT network shares one administrator and a co-resident keystore password; no throughput, gas-cost, usability or BERT/LLM benefit is claimed.
+
+\emph{Ethics.} Raw deidentified records, model weights and annotator names are excluded from public artifacts, and deidentification does not guarantee anonymity. New collection requires the data owner's authorization, ethics review, minimal fields and a retention plan, and access votes are never reused as compromise labels.
+
+\section{Reproducibility}
+Each result is backed by a frozen JSON artifact recording seeds, protocol and input hashes, software environment, exact denominators and all regressions. Scripts regenerate the synthetic studies and figures, and the bounded LANL acquisition is replicated by matching prefix hashes. Code, artifacts and reproduction commands \ifblind will be released after review\else are available in \artifactlink\fi.
+
+\section{Conclusion}
+Adaptive IAM makes a combined authentication and authorization design measurable while keeping model and administrator authority explicitly bounded. Under equal tuning, the synthetic improvement stems from probability quality rather than detection, and conformal gates quantify a detection--friction trade-off that fails without telemetry. On real logs, label-free selection improves one retrospective diagnostic but increases later unlabeled workload. Cryptographic authentication, audit proofs and QBFT crash tests strengthen the failure-state evidence without establishing organizational or multi-operator assurance. Independently labeled outcomes and supervised annotation remain future work; the findings support a methods-and-failure-analysis contribution, not production readiness.
+
+\ifblind\else
+\section*{Acknowledgment}
+The authors thank Sidrah Fayaz Wani for supervising this work.
+\fi
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
