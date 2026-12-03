@@ -4,6 +4,13 @@ This offline experiment tests a more informative cold-user score and time-decayi
 
 ## What improves and what remains a hypothesis
 
+Read a novelty score as a ranking of unusual historical behavior. The experiment
+tests whether global familiarity and forgetting old counts change useful
+workload/recall tradeoffs. It does not assume that unusual means malicious. A
+new employee's routine first login may be unusual, while a compromised familiar
+account may appear ordinary. The shared fields, partitions and alert budget
+make this a model comparison; missing negative labels still limit conclusions.
+
 The lifetime frequency baseline always gives an entirely new user a score of zero, even on a globally rare computer. The challenger backs off to the computer's **strictly prior global rarity**. Its decayed version also reduces the influence of old observations, using a fixed 24-hour half-life. These are explicit changes to scoring behavior. Whether they improve detection or operating cost is an empirical question; every method is reported even when results regress.
 
 All models observe exactly the same `(relative second, user, destination computer)` fields. This common baseline avoids comparing a destination-only challenger against an earlier source-and-destination edge model with different information. Source computers from LANL2015 are retained only for exact exercise-reference matching. Authentication outcomes, red-team labels and current/future events never enter the scores.

@@ -33,6 +33,13 @@ ignored `data/lanl2014/`; tracked artifacts contain aggregates and provenance.
 
 ## Fixed protocol
 
+The research question here is deliberately limited: can a rule calibrated to
+at most 1% validation alerts keep a similar workload on later observed traffic?
+There is no labeled detection hypothesis to test in this release. A comparison
+against the 2015 study also changes collection conventions and cannot isolate
+an institutional or causal effect. The [research metric guide](RESEARCH.md#metric-dictionary-and-denominators)
+explains why alert fraction and false-positive rate have different denominators.
+
 The evaluator divides elapsed source time into 50% warmup, 25% validation and
 25% held-out test. Entire equal-second groups belong to one partition and see
 the same history: every row in a group is scored before any row in that group

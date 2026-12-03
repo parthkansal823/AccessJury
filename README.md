@@ -4,6 +4,18 @@ A local implementation of the supplied adaptive IAM research idea: contextual au
 
 The paper's performance values are projections. This project measures its own baseline and candidates on reproducible synthetic data, including regressions. SQLite SHA-256 chaining is a local tamper-evident log; the Docker environment adds a real local Ethereum/Solidity registry for audit checkpoints and timed grants. A single development chain does not establish decentralized production trust.
 
+## Read the complete documentation
+
+Start with the [complete project guide](docs/PROJECT_GUIDE.md) for simple technical explanations, flowcharts, a worked voting example, the website sign-in sequence, research interpretation, a demo walkthrough, glossary and presentation questions. The [documentation index](docs/README.md) organizes every detailed guide by task.
+
+| Topic | Reference |
+| --- | --- |
+| Architecture and stored data | [Architecture](docs/ARCHITECTURE.md), [data model](docs/DATA_MODEL.md) |
+| Identity, policy and websites | [Authentication](docs/AUTHENTICATION.md), [API](docs/API.md), [integration](docs/INTEGRATION.md) |
+| Setup, recovery and problems | [Development](docs/DEVELOPMENT.md), [deployment](deployment/README.md), [backup](docs/BACKUP.md), [troubleshooting](docs/TROUBLESHOOTING.md) |
+| Research and submission | [Research](docs/RESEARCH.md), [experiments](experiments/README.md), [manuscript](docs/paper/MANUSCRIPT.md) |
+| Verification and limits | [Code review](docs/CODE_REVIEW.md), [security](docs/SECURITY.md), [current status](docs/STATUS.md) |
+
 ## Start in Docker
 
 Start Docker Desktop and run from this folder:

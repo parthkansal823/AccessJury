@@ -8,7 +8,7 @@ The reports provide a useful architecture proposal, but performance projections 
 
 ### Cited Findings
 
-- The supplied reports describe risk scoring, LLM-assisted review, weighted voting, time-limited grants and blockchain-inspired logs. They also list Keycloak, simulated SHA-256 logging and several potential future integrations; these descriptions are not evidence of a working implementation. — [Detailed report extract](../../docs/research/report-final.txt), [Original-asset index](../../docs/RESEARCH_INDEX.md)
+- The supplied reports describe risk scoring, LLM-assisted review, weighted voting, time-limited grants and blockchain-inspired logs. They also list Keycloak, simulated SHA-256 logging and several potential future integrations; these descriptions are not evidence of a working implementation. — [Original detailed report](../../research/reports/Report.docx), [Original-asset index](../../docs/RESEARCH_INDEX.md)
 - The implementation uses Python/FastAPI, SQLite, React, server-enforced identity/session policy, human quorum, optional local model assistance and a constrained OAuth/OIDC provider. Client tokens cannot vote in the console. — [Architecture](../../docs/ARCHITECTURE.md), [API](../../docs/API.md), [Website integration](../../docs/INTEGRATION.md)
 - Human review requires owner approval, at least two eligible votes and a strict majority of all selected reviewer weight; owner denial vetoes and unresolved requests expire after 48 hours. — [Server policy](../../backend/app/store.py), [API behavior](../../docs/API.md)
 

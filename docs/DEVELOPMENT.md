@@ -1,10 +1,46 @@
-# Development
+# Developer guide
 
 Run commands from the repository root. See [README](../README.md) for installation and two-terminal startup.
+
+Start with the [project guide](PROJECT_GUIDE.md) for a plain-language tour and the [documentation map](README.md) for topic guides. [Troubleshooting](TROUBLESHOOTING.md) collects failure symptoms and safe recovery steps.
+
+## Prerequisites and runtime boundaries
+
+| Requirement | Needed for | Check |
+| --- | --- | --- |
+| Python 3.13 | Match API/analysis Docker images and CI | `python --version` |
+| Node.js 24 LTS and its npm | Console, Node website, contracts and launchers | `node --version` and `npm --version` |
+| Git | Source history and optional repository hooks | `git --version` |
+| Chrome or Chromium | Optional browser regression fixtures | [Browser prerequisites](../frontend/README.md#browser-regression-checks) |
+| Docker with Linux containers and Compose v2 | Optional packaged stack, figures and Besu study | `docker version` and `docker compose version` |
+
+The local interpreter used for the recorded 24 October checks is Python 3.11. Docker and CI target Python 3.13; local success alone does not establish that target runtime's behavior. The [deployment guide](../deployment/README.md) owns the mode/port table and Docker startup/shutdown commands. Local startup uses SQLite without an external chain unless Web3 is explicitly configured.
 
 Use **Node.js 24 LTS** and **Python 3.13** to match Docker/CI. The console pins React 19.3.0, TypeScript 7.0.2, Vite 8.3.4 and React Router DOM 7.18.4. Install through `npm ci` after a lockfile update; do not reuse old `node_modules` across runtime/platform changes. [TECH_STACK.md](TECH_STACK.md) links upstream migration guides and explains the choices.
 
 If Windows application control blocks a native dependency, use the Linux Docker build/test workflow and keep the operating-system policy in place. A successful dependency install alone does not validate the authentication flow.
+
+### Linux or macOS application setup
+
+The PowerShell setup wrapper is Windows-specific. Install the same dependency groups directly:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements-dev.txt
+npm --prefix frontend ci
+npm --prefix integrations/node ci
+npm --prefix blockchain ci
+npm run doctor
+npm run dev
+```
+
+For separate terminals, run `.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload` and `npm --prefix frontend run dev`. `Ctrl+C` stops the combined launcher; it does not delete SQLite/key state. The combined launcher has no API auto-reload. Offline backup/restore supports Windows and Linux only; macOS application development does not imply backup-tool support.
+
+### Demonstration and private research mode
+
+Default demo identities and their password are public for the local walkthrough. Private research mode requires `IAM_DEMO_MODE=false`, a separate data directory or Compose project and offline identity provisioning. Follow [authentication setup](AUTHENTICATION.md#secure-mode-and-operator-setup) or the [Docker variant](../deployment/README.md#private-identity-configuration). Stop the API before provisioning; reprovisioning an existing identity resets its factors and revokes its sessions.
+
+The first private login permits five minutes of factor enrollment. Enroll and verify TOTP or a passkey before requesting resources, consenting to an application or managing registrations. A password alone does not satisfy recent-factor checks. Keep recovery codes in private storage outside the checkout.
 
 ## Everyday commands
 
@@ -37,6 +73,37 @@ Direct Python verification and Git hooks discover Node/npm on PATH, then a compl
 `npm run check:complete` additionally runs the installed Chromium browser against isolated API fixtures and creates a fresh ephemeral loopback Ganache chain for the real API checkpoint/grant tests. The live-chain runner never uses configured IAM RPC, wallet, database or deployment metadata. Its temporary chain and files are closed/removed after the run. It needs the existing blockchain dependencies and Python backend dependencies; no Docker service is required. The separate Besu consensus experiment remains opt-in.
 
 CI runs both browser fixtures and the isolated API/EVM tests. The browser job uses Chrome/Chromium supplied by the [GitHub Ubuntu runner image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md); local overrides are documented in the frontend README. Full fresh-model research generation is explicit: `npm run research:uncertainty`. Export its measured figure with `.venv/Scripts/python.exe experiments/plot_uncertainty.py` using the analysis requirements. See [the study](UNCERTAINTY_STUDY.md) and [backup operations](BACKUP.md).
+
+## Verification tiers and evidence
+
+```mermaid
+flowchart TD
+    change["Review changed files"] --> source["Syntax and secret-pattern checks"]
+    source --> assets["Verify 31 preserved research assets"]
+    assets --> scope{"Which behavior changed?"}
+    scope --> docsOnly["Documentation: links and consistency"]
+    scope --> runtime["Application: affected security suites and build"]
+    scope --> model["Research: protocol tests and fresh evaluation"]
+    runtime --> optional["Optional browser and isolated live chain"]
+    model --> evidence["Review generated metrics and limitations"]
+    docsOnly --> record["Record date, commands, skips and limits"]
+    optional --> record
+    evidence --> record
+```
+
+| Tier | Entry point | Practical meaning |
+| --- | --- | --- |
+| Diagnose | `npm run doctor` | Reports installed tools/versions; installs nothing |
+| Source | `python scripts/check.py --all` | Supported syntax and common secret patterns; not an independent security audit |
+| Preserve | `python scripts/verify_research.py` | Original research assets match the manifest |
+| Application | `npm run check` | Source/assets, backend, script/research invariants, both SDKs, contract/RPC fixtures and frontend build |
+| Changed areas | `npm run check -- --changed` | Source/assets plus suites selected by changed paths; uncertain scope falls back to full checks |
+| Extended boundary | `npm run check:complete` | Application checks plus browser fixtures and isolated live-chain API tests |
+| Fresh research | `npm run research:uncertainty` | Trains/evaluates and rewrites measured output; review the resulting evidence |
+
+The [24 October review](CODE_REVIEW.md) records 159 backend cases with eight opt-in skips, 119 script cases with one Windows privilege skip, 63 research cases, 18 Python SDK cases, 50 Node integration cases, 25 contract/RPC cases, 31 isolated live-chain API cases and 30 browser fixtures, plus a successful frontend build. These readings belong to that review; test counts can change. Earlier 14 October readings in [technology decisions](TECH_STACK.md) and Web3 guides remain historical. Documentation maintenance does not establish fresh Docker builds, Besu outage readings or dependency audits.
+
+Skipped cases identify unexercised boundaries. API/schema changes need backend checks and a frontend build. Prose-only changes normally need link/content checks rather than every runtime suite. Tests use isolated fixtures and do not prove physical-authenticator usability, independent operator consensus or production scale.
 
 ## Git hooks
 
@@ -78,7 +145,7 @@ The [RBA dataset](https://github.com/das-group/rba-dataset) is a creator-synthes
 .venv\Scripts\python.exe scripts/evaluate_rba.py --csv data/rba.csv --max-rows 200000 --output experiments/results/rba.json
 ```
 
-The adapter follows input row chronology, uses only past history, excludes target-derived features, and separates training, calibration, threshold selection and test intervals (60/10/10/20). File rows must already be chronological. See the generated report for schema, accepted rows, metrics and limitations. This supplements synthetic experiments without claiming production validation.
+The adapter follows input row chronology, uses only past history, excludes target-derived features, and separates training, calibration, threshold selection and test intervals (60/10/10/20). File rows must already be chronological. The corrected `rba-evaluation-v2` protocol preserves equal-timestamp groups; earlier published numbers remain historical until a fresh measured run. See the generated report for schema, accepted rows, metrics and limitations. This supplements synthetic experiments without claiming production validation.
 
 ## Optional local model configuration
 
@@ -105,3 +172,5 @@ $env:IAM_LLM_MAX_CALLS = '10'
 ## Change workflow
 
 Own a narrow module; use bounded searches; update the API guide and frontend contract together for schema changes. Use fresh seeded evaluation when model/data behavior changes. Review generated metrics rather than manually improving reported numbers. Keep `docs/STATUS.md` small enough to be useful after context compaction.
+
+Preserve original research, measured result JSON, publication figures, lockfiles and state needed for recovery. Dependency folders and ignored build caches can be regenerated after their processes stop; generated does not automatically mean disposable. Consult [the research index](RESEARCH_INDEX.md), [backup guide](BACKUP.md) and [project guide](PROJECT_GUIDE.md) before cleanup. Never include a credential archive or runtime key in a handover bundle.

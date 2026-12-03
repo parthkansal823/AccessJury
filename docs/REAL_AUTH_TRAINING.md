@@ -97,6 +97,24 @@ features or published in reports.
 
 ## Training, tuning and final test
 
+```mermaid
+flowchart TD
+    D["Validate observed prefix and discard incomplete tail second"] --> W["Warmup: build causal features and a 30,000-row reservoir"]
+    W --> F["Fit all six fixed Isolation Forest configurations"]
+    F --> C["Earlier validation half: calibrate each 1% threshold"]
+    C --> S["Later validation half: compare budget stability"]
+    S --> P["Select configuration using the fixed objective and tie rule"]
+    P --> V["All validation: recalibrate its final threshold"]
+    V --> T["Future test: fixed and selected forests plus three count controls"]
+    T --> R["Save every result, regression, weight hash and source identity"]
+```
+
+The reservoir is a bounded sample from the warmup stream: it saves training
+memory without making validation or test eligible for fitting. All earlier
+events still build history. The search asks, "Which configuration kept its
+validation alert rate closest to the stated budget?" It cannot ask, "Which
+configuration detects the most attacks?" where the required labels are absent.
+
 The frozen protocol is embedded in the report. Its SHA-256 is
 `52e21b5b223b0bf7b86634eb12dc986d60301ae1bd35270cac15df2255f1e9a1`.
 The complete final timestamp group of every partial archive is excluded.

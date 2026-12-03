@@ -1,5 +1,16 @@
 # Roadmap
 
+This is the handoff boundary for the **24 October 2026 research prototype**. The implementation, reproducible studies and documentation form the delivered project. The remaining items require new external evidence, participants or deployment work. They are explicit limitations and follow-up studies; they are not silently assumed complete.
+
+| Area | Delivered state | Evidence needed for a stronger claim |
+| --- | --- | --- |
+| IAM behavior | Server-enforced authentication, review, timed grants and connected website examples | Independent provider/security review and prospective operational use |
+| Research comparisons | Frozen synthetic controls, uncertainty stress study and observed-log model comparisons | Untouched labeled periods and independent institutions |
+| Language evaluation | Author diagnostics and complete blind collection/adjudication tooling | Actual independent human participation and supervised label collection |
+| Audit and chain | Local hash chaining, Merkle proof tooling and local EVM/QBFT measurements | Independent trust anchors/operators and adversarial multi-host tests |
+| Reproducibility | Commands, artifacts, provenance, limitations and preserved original assets | A separately documented reproduction on another environment |
+| Corrected external RBA protocol | Timestamp-group-safe `rba-evaluation-v2` implementation | A fresh separately identified measured run; old scores are historical |
+
 ## Implemented research milestone
 
 Adaptive authentication and owner/quorum authorization; timed grants/revocation; registered OIDC websites with Node/Python permission SDKs; verified passkeys/TOTP/recovery; private first-factor onboarding; request-observed session gating and source-session-linked website authority; organization app onboarding/rotation/callback diagnostics; 12-scenario read-only Attack Lab; responsive dark/light console; Docker isolation; local Ethereum registry and optional four-validator Besu QBFT with isolated signer and measured crash/outage recovery.
@@ -23,3 +34,13 @@ Real organizational outcomes and trusted telemetry; representative rare takeover
 ## Deployment and interoperability
 
 OIDC conformance/security review; invitation-based/private tenant directory and resource ownership; complete tenant isolation; multi-host session availability; HTTPS/managed secrets and factor recovery; versioned database migrations, encrypted off-host disaster recovery and retention operations; stronger trusted device signals; independent validator operators, Byzantine fault testing and HSM signer. Local Docker demonstrations and synthesized scores do not certify these properties.
+
+## Order of future research work
+
+1. Preserve this snapshot and its original-asset checksums before collecting anything new. A new external-RBA run should use version 2 and new ignored outputs, keeping historical scores separate.
+2. Fix a practical objective in advance: detection at an agreed challenge cost for labeled authentication, or workload stability for unlabeled novelty. Register source eligibility, time/user separation, cold-start strata and test-exclusion rules before model selection.
+3. Collect authorized independent outcomes and human labels with provenance, privacy/retention rules and adequate positive/negative denominators. An access approval vote is not a compromise label.
+4. Evaluate fixed controls and candidates on untouched future data; report burden, missed attacks, abstention, subgroup coverage and uncertainty together. Retain negative results.
+5. Consider deployment integration only after that evidence and separate security/interoperability review. Research artifact selection cannot itself change policy or authorize access.
+
+The [research guide](RESEARCH.md#academic-handoff-and-completion-criteria) gives submission criteria, while [experiments](../experiments/README.md) provides the command map. No future item should be marked measured solely because its code or documentation exists.

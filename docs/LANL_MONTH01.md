@@ -96,6 +96,11 @@ organizations, or collection-date independence from other LANL releases.
 
 ## Training interpretation
 
+This file expands **time coverage**, not label coverage. Its acquisition is a
+data-availability milestone. Model fitting and future-window workload are
+different artifacts in the training study. Keeping these stages separate avoids
+counting a successful download as evidence of detection performance.
+
 The acquisition artifact describes data availability and provenance, not model
 quality. The [learned-model study](REAL_AUTH_TRAINING.md) consumes this sample
 alongside the existing LANL samples and creates its own chronological training,

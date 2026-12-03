@@ -1,6 +1,105 @@
 # Research implementation and evidence
 
-Source: [final paper](../research/papers/final/FINAL_IEEE_Paper_Humanized_WithFormulas.docx), with [text extract](research/paper-final.txt). The user directed implementation to improve the idea, so weak assumptions may be changed with explicit rationale.
+Source: [final paper](../research/papers/final/FINAL_IEEE_Paper_Humanized_WithFormulas.docx). The [original-asset index](RESEARCH_INDEX.md) maps the preserved proposals, reports and diagrams. The implemented research improves the proposal where its assumptions are weak and records the reason. This guide describes the evidence available on **24 October 2026**; historical reports retain their own measurement dates.
+
+## Start here: what the research asks
+
+Adaptive IAM studies two separate decisions. Authentication asks, "Who is signing in, and is extra verification required?" Authorization asks, "May this authenticated person use this resource now?" A risk model can inform verification. Resource owners, quorum policy and server checks determine permission. The experiments measure parts of this system; they do not establish that a simulated suspicious login was a real attack.
+
+| Research question | Controlled comparison or hypothesis | Observed answer and scope |
+| --- | --- | --- |
+| Does calibration improve the decisions, or mainly the probability estimates? | Give raw and calibrated scores equal validation threshold tuning | Five complete synthetic fits improve probability loss; matched ranking and decisions remain identical |
+| Does an 80% validation detection target transfer to new samples? | Freeze selection, then evaluate fresh held-out events | Five-fit mean test detection is 77%; a validation target is not a guarantee |
+| Can uncertainty add useful verification under shift? | Baseline versus marginal/class-conditional gates and always-challenge | Class-conditional sets add detection and substantial friction; masking breaks suspicious coverage |
+| Does better cold-user scoring improve observed-log behavior? | Common user/computer fields, same timestamp groups, same validation budget | Backoff removes forced zero scores, with concentrated cold-user alerts and a 2014 workload regression |
+| Can an actually fitted anomaly model maintain a future alert budget? | Six Isolation Forest configurations, validation-only selection, fixed forest/count controls | One 2015 diagnostic improves; both 2014 monthly test workloads regress |
+| Does the justification model understand requests beyond its templates? | Group-separated synthetic text, frozen author diagnostics, planned independent annotation | Diagnostic language failures are measured; independent human validation is pending |
+| Do implemented access rules fail safely? | Functional/security tests and measured local chain outage phases | Local checks support specified failure behavior; tests do not establish deployment attack accuracy |
+
+The research contribution is an executable system with explicit authority boundaries, reproducible comparisons and retained failures. Existing algorithms are applied and evaluated. A claim of a new learning algorithm, first combined IAM system or universal improvement would need separate evidence and related-work review.
+
+## Evidence map and reading order
+
+| Evidence family | Data and labels | What its metrics can support | Detailed guide / frozen artifact |
+| --- | --- | --- | --- |
+| Main risk and text benchmark | Author simulator and generated text templates | Agreement with the specified generator/template construction | [Experiments](../experiments/README.md), [results](../experiments/results.json) |
+| Attribution controls | Five fresh simulator fits | Calibration versus threshold-tuning attribution within one simulator | [Control report](../reports/Adaptive%20IAM%20validation%20controls.md), [protocol](../experiments/risk-protocol.json) |
+| External RBA sample | Creator-synthesized public records; sparse takeover and Attack-IP proxy labels | Historical proxy analysis and label-eligibility failure | [Experiments](../experiments/README.md#external-generator-and-eligibility-failure), [historical report](../experiments/external-study.json) |
+| Uncertainty stress study | Five independent simulator fits and four fixed test conditions | Detection/friction costs and conditional coverage failures | [Uncertainty](UNCERTAINTY_STUDY.md), [report](../experiments/uncertainty-study.json) |
+| LANL 2015 | Real deidentified enterprise records; sparse controlled exercise tuples | Exact selected-tuple recall and unlabeled alert workload | [2015 guide](LANL_STUDY.md), [report](../experiments/lanl-study.json) |
+| LANL 2014 files 00 and 01 | Real successful authentications with no attack labels | Unlabeled workload and history coverage | [File 00](LANL2014_STUDY.md), [file 01](LANL_MONTH01.md) |
+| Count and trained models | Same observed user/computer projection and chronological rules | Conditional model comparisons; no true-negative accuracy | [Count models](REAL_AUTH_MODELS.md), [trained models](REAL_AUTH_TRAINING.md) |
+| Language collection | Author expectations now; blind independent labels still pending | Present diagnostics; future text-intent agreement | [Annotation](ANNOTATION.md), [diagnostics](../experiments/multilingual-results.json) |
+| Authentication, grants and audit | Invented security fixtures and specified local chain measurements | Protocol mechanics, failure states and recorded local timings | [Authentication](AUTHENTICATION.md), [QBFT](WEB3_NETWORK.md), [audit proofs](AUDIT_PROOFS.md) |
+
+```mermaid
+flowchart TD
+    Q["State a question and operational cost"] --> P["Freeze protocol, source identity and outputs"]
+    P --> D{"Evidence source"}
+    D --> S["Synthetic data: retain generator and seed"]
+    D --> R["Observed records: retain provenance and selection limits"]
+    S --> L{"Are labels eligible for the requested metric?"}
+    R --> L
+    L -->|Yes| F["Split before fitting, calibration and selection"]
+    L -->|No| U["Report ineligibility or unlabeled workload"]
+    F --> C["Compare fixed controls on the same held-out cases"]
+    C --> E["Retain counts, uncertainty, failures and regressions"]
+    U --> E
+    E --> A["Publish aggregates, hashes and reproducibility commands"]
+    A --> B["Keep research scores separate from live grant authority"]
+```
+
+## Models and features in plain language
+
+The [runtime research model](../backend/app/risk.py) uses ten contextual features: unknown device, unknown location, VPN use, failed attempts, deviation from the reference hour, login velocity, account youth, travel distance, resource sensitivity and prior risk. `features()` converts them to a numeric vector; `dataset()` constructs synthetic vectors and stochastic labels. Several contextual fields are simulator/demo inputs rather than trusted organizational telemetry, so a feature's presence does not establish that it can be securely collected in deployment.
+
+Logistic regression combines weighted feature contributions into a probability-shaped score. A random forest combines many decision trees and can represent interactions. Their fixed blend is `s = 0.4*p_LR + 0.6*p_RF`. A separately fitted sigmoid maps the raw score onto another probability estimate. With a positive slope it preserves ordering: a login ranked above another remains above it. That explains why calibration can improve squared probability error while ROC-AUC, average precision and equally tuned decisions stay unchanged.
+
+There are three different thresholds. `t_C` decides a binary label for classifier evaluation. `t_L` determines whether authentication needs a challenge or block. `t_H` marks the high-risk block boundary. Improving F1 at `t_C` does not establish that decisions at `t_L` or `t_H` are safer. The server's identity verification, review rules and grant checks remain separate from all three experimental thresholds.
+
+Real-log models use a different feature space. Count models ask whether a user/computer association is rare compared with its strictly earlier history. Backoff uses earlier global computer frequency when the user has little history; decay gives older observations less influence. Isolation Forest learns unusual combinations of nine historical frequency, novelty and recency features. Its score means "unusual relative to this reservoir," not "probability that this is an attack." The [feature equations and training sequence](REAL_AUTH_TRAINING.md#nine-strictly-prior-features) document this separate task.
+
+## Metric dictionary and denominators
+
+For a binary labeled task, `y=1` means the study's suspicious label, `N` is the number of evaluated rows, and `TP`, `FP`, `TN`, `FN` refer to decisions at the stated classification threshold. These symbols refer to the available reference labels; they do not turn author expectations or proxy labels into verified attacks.
+
+| Quantity | Definition | How to read it |
+| --- | --- | --- |
+| Accuracy | `(TP+TN)/N` | Can be high by always predicting the majority class |
+| Precision | `TP/(TP+FP)` | Fraction of flagged rows labeled suspicious; requires meaningful positive and negative labels |
+| Recall | `TP/(TP+FN)` | Fraction of reference positives detected at the stated threshold |
+| F1 | `2*TP/(2*TP+FP+FN)` | Precision/recall tradeoff at one threshold; not an access-policy guarantee |
+| ROC-AUC | Probability a positive ranks above a negative, giving ties half credit | Ranking across thresholds; requires both classes |
+| Average precision | Sum of recall increments weighted by precision | The protocol's `average_precision_pr_auc` is average precision, not trapezoidal PR integration |
+| Brier loss | `sum((p-y)^2)/N` | Squared probability error; lower is better, and it combines calibration and discrimination |
+| Fixed-bin ECE | `sum((n_b/N)*abs(mean_probability_b-positive_fraction_b))` | Ten-bin descriptive calibration gap in the retraining control; binning/sample dependent |
+| Suspicious challenge/block detection | `suspicious rows with p>=t_L / suspicious rows` | How often the simulated/proxy suspicious class gets extra verification or a block |
+| Legitimate friction | `legitimate rows with p>=t_L / legitimate rows` | Extra verification/block burden on labeled legitimate rows; not defined from unlabeled LANL traffic |
+| Overall alert fraction | `alerts / evaluated events` | Workload on the specified population, including unlabeled records |
+| Unlabeled alert burden | `alerts on unlabeled events / unlabeled events` | Not a false-positive rate: some unlisted events may be malicious |
+| Exact exercise-tuple recall | `unique matched exercise tuples alerted / unique selected test exercise tuples` | Uses unique tuples; duplicate authentication rows do not create more reference compromises |
+| Conformal coverage | `prediction sets containing the reference label / evaluated rows` | Set coverage, separate from accuracy, detection and per-event safety |
+| Advisory coverage | `non-abstaining assessments / all assessments` | Whether the text adviser returns a definite answer, independent of correctness |
+
+Undefined values require reading the protocol. The main synthetic classifier uses scikit-learn's explicit `zero_division=0` for precision/recall/F1; that is a reporting convention when a class or prediction denominator is absent. External binary tasks fail eligibility when required partitions lack both classes. Real-log recall is `null` when there are no eligible selected test reference tuples. A `null` budget threshold disables alerts when a top tied score group alone exceeds the allowance; it does not mean a score of zero. Language class rates and kappa can also be `null` when their denominators are undefined. Never replace a missing metric with an invented success rate.
+
+As a simple example, 80 alerts among 100 reference-suspicious rows gives 80% recall. Fifty challenges among 900 labeled legitimate rows gives 5.56% friction. If those 900 rows are only unlabeled logs, the same ratio is 5.56% unlabeled workload; the experiment cannot call it false-positive rate or legitimate-user friction.
+
+## Why these controls and ablations are retained
+
+| Control or ablation | Question it resolves |
+| --- | --- |
+| Always-legitimate classifier | Could class imbalance explain a seemingly good accuracy? |
+| Conceptual static credential policy | What detection is supplied by contextual verification beyond assumed accepted credentials? This is a policy reference, not a password-cracking experiment |
+| Raw/calibrated equal operating points | Does probability calibration change the ranking or are threshold choices responsible for decision changes? |
+| Unchanged calibrated 0.3/0.7 cutoffs | What fails when a new score scale is used with old policy thresholds? |
+| Always-challenge | What is the trivial detection ceiling and its full legitimate-user challenge cost? |
+| Common user/computer count models | Does a learned model improve over transparent models using the same observables? |
+| Fixed versus validation-selected forest | Does the bounded parameter search improve the stated future workload objective? |
+| Cold-user and new-pair strata | Does aggregate workload conceal concentrated history-coverage failures? |
+| Frozen author language diagnostics | Which practical failures appear without selecting a model from those cases? |
+
+Paired bootstrap intervals compare predictions on the same resampled cases conditional on one fitted model. Five fresh fits measure additional variation from fitting and new simulator samples. Neither supplies independence across organizations. Wilson intervals in the uncertainty study describe conditional event rates; repeated-seed means, sample SD and ranges are descriptive. Temporally dependent LANL records and ten related exercise tuples are not treated as millions of independent trials.
 
 ## Paper-to-code scope
 
@@ -73,3 +172,27 @@ The [uncertainty stress study](UNCERTAINTY_STUDY.md) adds five fresh independent
 6. Test privacy-preserving features, fairness across groups, and data retention.
 
 The final Word/PDF research assets remain unchanged. The obsolete remote `ProjectInfo.md` proposed a different unfinished stack; the implemented Python/React architecture supersedes that scaffold. Verified primary readings and a claim-evidence map live in [research notes](../research_notes/Adaptive%20IAM%20evidence%20study/readings.md) and [gap analysis](../research_notes/Adaptive%20IAM%20evidence%20study/gap-analysis.md). A new manuscript must cite measured artifacts, distinguish simulations from external evidence, and avoid unsupported first-system or unified-novelty claims.
+
+## Privacy, ethics and publication boundaries
+
+Public availability does not remove privacy risk. LANL identifiers are deidentified, but their temporal associations can still expose behavior. Raw events, learned history dictionaries and local model weights remain in ignored local directories. Publish aggregate counts and provenance rather than account/computer identifiers, secrets, credentials, token-bearing logs or annotators' actual names. Hashes identify artifacts relative to a trusted comparison; hashing a guessable identifier is not anonymization. The source studies document their rights statements and partial-archive integrity limits.
+
+For new organizational collection, obtain the organization's data-owner authorization and the applicable institutional ethics review before collection. Define purpose, minimum fields, access restrictions, retention/deletion, participant communication where appropriate and incident handling. Keep an identifier mapping separately restricted if one is needed. This repository does not implement a complete research-governance or privacy program and does not establish approval for a new study.
+
+Text annotators need language competence, informed participation and independent collection. Retain actual names privately for supervised verification, publish pseudonyms only where appropriate, and record unresolved intent as uncertain. Reviewer votes answer whether a business request should be approved. They must never be substituted for verified compromise labels or silently fed back into the risk model.
+
+Fairness is unmeasured. Geography, VPN use, shared devices, shift work and accessibility needs may affect challenge burden, but the available corpora do not support demographic fairness claims. A future protocol should justify any sensitive group collection, predefine sufficiently sized subgroup analyses and report coverage, detection and challenge costs together. No current aggregate score establishes equal treatment or usable MFA for real participants.
+
+## Academic handoff and completion criteria
+
+The repository supplies a completed, reviewable **prototype and documented evidence snapshot**. Independent human labels, prospective organizational evaluation and external deployment review remain future studies; they cannot be completed by writing additional documentation or inventing labels. [Roadmap](ROADMAP.md) separates delivered work from those evidence boundaries.
+
+A submission or demonstration snapshot should contain:
+
+1. A revision identifier and date, dependency/runtime versions, the preserved [asset manifest](../research/assets-manifest.json) and the result of `python scripts/verify_research.py`.
+2. The exact frozen reports cited in the text, their source/protocol hashes, seed lists, input digests and the guide for each data acquisition. A newer implementation hash must not be presented as the code that produced an older measurement.
+3. A clear method-to-artifact mapping, metric denominators, eligible/missing labels, all fixed controls and retained regressions. Keep historical RBA results explicitly separate from unmeasured `rba-evaluation-v2`.
+4. Figures generated from the cited frozen reports, with units, population, aggregation and measurement conditions. Environment-dependent timing is not a service-level guarantee.
+5. The [manuscript](paper/MANUSCRIPT.md), [verified bibliography](paper/references.bib), original-asset index, limitations and reproduction instructions. Authors, affiliations, ethical approvals and new human collection must be confirmed by the actual researchers.
+
+The [experiment command map](../experiments/README.md#choose-a-reproduction-task) is the entry point for reruns. Prefer new ignored output locations for new measurements and retain the existing reports as dated evidence. A changed protocol needs a new identity and separate interpretation; source checks and invented-fixture tests verify mechanics without creating new real-world results.

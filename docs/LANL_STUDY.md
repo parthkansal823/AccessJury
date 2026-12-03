@@ -24,6 +24,21 @@ The source gzip is incomplete: **its full-archive checksum/trailer is not verifi
 
 ## Protocol
 
+```mermaid
+flowchart TD
+    A["Acquire bounded prefix and complete exercise reference"] --> V["Validate records, order and provenance"]
+    V --> E["Discard the whole final second of an incomplete prefix"]
+    E --> S["Apply fixed human-source LogOn selection"]
+    S --> W["50% elapsed time: warm up history"]
+    W --> C["25%: choose thresholds within a 1% validation alert budget"]
+    C --> T["25%: evaluate future events with fixed thresholds"]
+    T --> R["Report unique exercise-tuple recall and unlabeled workload"]
+    T --> H["After scoring a complete second, update history together"]
+    H --> T
+```
+
+At every stage an event's novelty depends on **earlier seconds**, not another row from the same second. For example, two logins for a new pair at second 100 must both see the pair as unseen if it had no earlier history. A row-by-row update would let the second login learn from its peer and make the result depend on arbitrary file order. The complete-group rule avoids that leakage; adaptation from earlier untrusted events still remains a limitation.
+
 The selection retains source users matching the deidentified human-account pattern `U[0-9]+@domain`, `LogOn` orientation, and known source and destination computers. Both successful and failed events are retained. Machine accounts, services, other orientations and missing computers are excluded; this selection does not represent all authentication workloads. The source itself excludes failures for users without a successful authentication anywhere in its full dataset, another selection bias.
 
 Missing computers include both `?` and empty fields. After adding explicit empty-field exclusion, a separate streaming check of the exact acquired prefix found zero adjacent-comma pairs across all 2,539,418,347 decompressed bytes, including output-chunk boundaries. An empty computer field would require such a pair. This establishes that the hardening changes no selected records or reported metrics; the report records this proof and the updated evaluator hash.

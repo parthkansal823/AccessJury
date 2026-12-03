@@ -1,5 +1,57 @@
 # Reproducible research evidence
 
+This directory contains executable protocols, frozen aggregate results, diagnostic cases, tests and scientific figures. Start with the [research guide](../docs/RESEARCH.md) for questions, features, metric equations, evidence classes and permissible conclusions. **Reading a frozen report, testing protocol mechanics and running a new measurement are different tasks.** The first two do not require new downloads or model fitting.
+
+## Choose a reproduction task
+
+Run commands from the repository root with the project Python environment. Install the backend dependencies for model fitting and [analysis requirements](requirements-analysis.txt) for plots. Acquisition commands require network access; evaluation uses local inputs. The Docker analysis runtime is network-free after its image has been built, so acquire external data separately and make approved input paths visible to the container.
+
+| Task | Entry command | Input / output and scope |
+| --- | --- | --- |
+| Verify preserved original assets | `python scripts/verify_research.py` | Checks 31 original assets against their manifest; does not benchmark a model |
+| Test research protocol mechanics | `python scripts/run_tests.py -s experiments/tests` | Invented fixtures and frozen-artifact consistency; no new real-data result |
+| Refit main synthetic risk/text study | `python experiments/evaluate.py --output experiments/output/results-reproduction.json` | Fresh seeded fit; separate output preserves the historical report |
+| Frozen-model uncertainty | `python experiments/robustness.py --output experiments/output/robustness-reproduction.json` | Paired bootstrap and new batches, without five independent refits |
+| Five-fit matched calibration controls | `python experiments/risk_protocol.py --output experiments/output/protocol-reproduction.json` | Fits each fixed seed; compares identical operating-point tuning |
+| Distribution/telemetry stress | `python experiments/uncertainty_study.py --output experiments/output/uncertainty-reproduction.json` | Five fits, disjoint conformal calibration and four fixed test conditions |
+| New corrected external RBA study | `python scripts/external_study.py --help` | Requires acquired CSV and provenance; version 2 writes separately from historical reports |
+| Real LANL 2015 study | `python scripts/evaluate_lanl.py --help` | Separate fetch/evaluate stages; see [source and limits](../docs/LANL_STUDY.md) |
+| Real LANL 2014 study | `python scripts/evaluate_lanl2014.py --help` | Unlabeled successful-authentication workload; see [guide](../docs/LANL2014_STUDY.md) |
+| Next monthly slice | `python scripts/fetch_lanl_month.py --help` | Bounded immutable acquisition; see [file 01](../docs/LANL_MONTH01.md) |
+| Fixed real-log count comparison | `python scripts/evaluate_real_auth_models.py --help` | Freeze before evaluation; source inputs required; see [protocol](../docs/REAL_AUTH_MODELS.md) |
+| Actually fit observed-log forests | `python scripts/train_real_auth.py --help` | Requires raw prefixes/provenance, frozen protocol and ignored artifact output; see [training](../docs/REAL_AUTH_TRAINING.md) |
+| Blind language collection | `python scripts/annotation_eval.py --help` | Human collection must occur outside the validator; see [protocol](../docs/ANNOTATION.md) |
+| Reproduce author language diagnostics | `python experiments/multilingual.py --output experiments/output/language-reproduction.json` | Author expectations; no independently collected human labels |
+
+Create `experiments/output/` first for commands whose output parent must already exist. For example, PowerShell accepts `New-Item -ItemType Directory -Force experiments/output`. Use fresh output names for each new study. Several scripts default to tracked result paths, and `candidate_study.py` writes its fixed tracked target; run that script in a separate checkout if you want to preserve the current evidence unchanged. Inspect `--help` for supported flags instead of assuming every script has the same output interface.
+
+## Files and evidence lifecycle
+
+| Location | Purpose | Handling |
+| --- | --- | --- |
+| `experiments/*.py` | Protocol, evaluation and figure code | Review changes; changing code does not regenerate historical evidence |
+| `experiments/*.json` | Frozen aggregates, provenance and diagnostic catalogs | Preserve dates, hashes, denominators and rejected results |
+| `experiments/figures/` | SVG exports and PNG companions | Derived presentation artifacts; retain report provenance and correct units |
+| `experiments/tests/` | Small protocol mechanics and artifact-consistency checks | Fixture labels are not measured human/attack evidence |
+| `experiments/output/` | New local reruns and private annotation inputs | Ignored output; apply real access restrictions for private files |
+| `data/` | Ignored raw downloads, trained weights and local source snapshots | Avoid committing identifiers or executing untrusted joblib/pickle files |
+| `research/` | Original supplied assets and manifest | Preserve all original bytes; map through [RESEARCH_INDEX](../docs/RESEARCH_INDEX.md) |
+
+```mermaid
+flowchart LR
+    I["Read frozen report and protocol"] --> M["Verify matching source and input hashes"]
+    M --> T["Run relevant mechanics checks"]
+    T --> F["Freeze a separate rerun output"]
+    F --> R["Acquire approved inputs or fit seeded data"]
+    R --> E["Evaluate untouched test partitions"]
+    E --> A["Save all controls, failures, counts and environment"]
+    A --> P["Plot saved aggregates and review interpretation"]
+```
+
+Reusing a seed is not enough for exact replication: compare source/protocol identities, input bytes, selection rules, dependencies and split digests. Reacquisition may stop at a different bounded prefix. Model serialization and timings may differ across platforms. Historical reports identify their actual executed sources; later compatibility fixes must not be relabeled as newly measured results. The current external RBA timestamp-group correction is implemented but has **no measured version-2 scores**.
+
+## Study narratives and historical measurements
+
 The [trained real-authentication study](../docs/REAL_AUTH_TRAINING.md) fits 18 actual Isolation Forest estimators across three observed LANL slices. `npm run research:train-real-auth -- --help` exposes warmup-reservoir training and six-configuration chronological validation search. The [measured aggregate](real-auth-training.json) and [SVG figure](figures/real-auth-training.svg) retain fixed controls, chosen parameters, sparse exercise recall, unlabeled workload and monthly regressions. Fitted weights remain ignored; the console serves aggregate evidence only.
 
 The new [uncertainty and conservative verification study](../docs/UNCERTAINTY_STUDY.md) is separate from the original model evaluation below. Run `npm run research:uncertainty` from the project root to reproduce five fresh fits and four fixed test conditions; `python experiments/plot_uncertainty.py` exports its SVG/PNG figure using the analysis requirements. The [measured JSON](uncertainty-study.json) retains source/split hashes, per-seed rates/counts/intervals and detection/friction regressions. The console reads the same frozen report. No live model or authorization rule is replaced.

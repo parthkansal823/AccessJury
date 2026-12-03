@@ -2,6 +2,50 @@
 
 The API now verifies WebAuthn passkeys and RFC 6238 authenticator codes. The research demo remains explicit (`IAM_DEMO_MODE=true` by default). After an identity enrolls a real factor, password login requires that factor even at low simulated risk; it never returns or accepts a public demo code for that identity. Passkey login proves possession directly and still runs the server risk gate. High-risk logins remain denied.
 
+## The concepts in plain technical terms
+
+| Term | What it means here |
+| --- | --- |
+| Authentication | Proving which stored identity is signing in |
+| Authorization | Checking whether that identity may perform a particular action now |
+| Factor | A verified authenticator: passkey, TOTP possession or a one-use recovery code |
+| Challenge | A short-lived server request for evidence; its ID alone grants no access |
+| Session | An expiring bearer credential linked to the verified identity and security state |
+| Step-up | Requiring additional verified possession after session risk/context changes |
+| Fresh verification | An enrolled factor was verified in the previous five minutes; required for sensitive changes |
+| Enrollment-only session | A private first-login session allowed to set up factors but unable to exercise app/resource authority |
+| Grant | A separate human-approved, timed resource permission; signing in does not create one |
+
+TOTP means a time-based one-time password. The authenticator and provider compute the same six-digit value from a shared secret and clock step. A passkey instead signs a challenge with an authenticator-held private key; the provider checks the public key, origin and relying-party ID. Recovery codes are a controlled fallback for an existing identity/session, not a password-reset bypass.
+
+## Sign-in decision flow
+
+```mermaid
+flowchart TD
+  login["Password sign-in"] --> password{"Correct password and within limits?"}
+  password -->|No| reject["Reject or temporarily lock"]
+  password -->|Yes| risk{"Risk tier"}
+  risk -->|High| block["Block without a session"]
+  risk -->|Low or medium| mode{"Private mode and no enrolled factor?"}
+  mode -->|Yes| enroll["Five-minute enrollment-only session"]
+  mode -->|No| required{"Factor enrolled or medium-risk demo?"}
+  required -->|Yes| challenge["Short-lived context-bound challenge"]
+  challenge --> factor{"Valid factor or permitted demo response?"}
+  factor -->|No| reject
+  factor -->|Yes| active["Bound normal console session"]
+  required -->|No| active
+  enroll --> setup["Reconfirm password and enroll a real factor"]
+  setup --> active
+  passkey["Passkey sign-in"] --> signature["Verify origin, RP, challenge and signature"]
+  signature --> passkeyRisk{"Server risk acceptable?"}
+  passkeyRisk -->|Yes| active
+  passkeyRisk -->|No| block
+```
+
+For a password challenge listing `passkey` as an available method, the console can start the separate passkey sign-in ceremony. `/api/auth/verify` itself accepts a six-digit TOTP/demo code or recovery code, not an arbitrary WebAuthn credential object. The passkey verification endpoints consume their own challenge IDs.
+
+An `authenticated` response in private first-factor setup still contains an explicit enrollment restriction. Callers must inspect `enrollment_required`/session scope; the server also enforces it independently on every protected action.
+
 ## Enrollment and recovery
 
 From Security, confirm the password before enrolling the first factor. Later factor enrollment, deletion, recovery-code replacement and developer security changes require a factor verified within five minutes. Passkey registration and assertions validate the challenge, exact origin, RP ID, user verification, stored public key and authenticator counter. Challenges expire in two minutes and are single use, including failed cryptographic responses. Synced authenticators with zero counters are supported by the verification library; a counter is not a guarantee against cloned synced credentials.
@@ -62,3 +106,67 @@ For passkeys, configure `IAM_WEBAUTHN_ORIGIN` as the exact console origin and `I
 `/api/auth/verify` accepts exactly one code/recovery code with its password-login challenge. Real-factor challenges identify their available `methods`; only an unenrolled demo identity receives `demo_code`. Private first-factor login returns the normal authenticated packet plus `enrollment_required:true` and `session_scope:"factor_enrollment"`; `/auth/me` exposes the restriction as `session.enrollment_required`. Protected calls made with this session return HTTP 403 with `detail.code=factor_enrollment_required`. A risk-gated session returns `step_up_required`. Sensitive changes without recent factor verification return `recent_verification_required`. Verification failures return 401; bounded limits return 429. No arbitrary credential response can create a grant or cast a vote.
 
 Cryptographic tests construct real P-256 COSE keys and ECDSA assertions, then verify HTTP registration/login/step-up and rejection of wrong origins, RP IDs, signatures, UV flags, handles, counters and replay. These are software-generated authenticators; physical-device browser enrollment and usability require separate observation.
+
+## Session lifecycle and lifetimes
+
+```mermaid
+stateDiagram-v2
+  [*] --> enrollmentOnly: Private password login without factor
+  [*] --> active: Accepted verified sign-in
+  enrollmentOnly --> active: Confirm TOTP or register verified passkey
+  active --> stepUpRequired: Context change or password-failure signal
+  stepUpRequired --> active: Verify enrolled factor
+  active --> enrollmentOnly: Remove last factor in secure mode
+  enrollmentOnly --> ended: Five-minute expiry, logout or revocation
+  stepUpRequired --> ended: Expiry, logout, revocation or five factor failures
+  active --> ended: Expiry, logout, revocation or five factor failures
+  ended --> [*]
+```
+
+This diagram represents effective security states, not the exact values of one database `status` column. Security flags live in `session_security`, while expiry lives in `sessions`. Reverification clears the step-up flag and binds current context. Ordinary successful step-up does not create an indefinitely sliding session; the special upgrade from enrollment-only grants a new normal 30-minute expiry.
+
+| Item | Current lifetime or bound | Enforcement |
+| --- | --- | --- |
+| Normal console session | 30 minutes | Server expiry on authenticated calls and source-session checks |
+| Enrollment-only console session | Five minutes | Restricted route allowlist and server expiry |
+| Password-login MFA challenge | 120 seconds, at most five incorrect attempts | Atomic attempt/consumption updates and bound context |
+| Passkey challenge | Two minutes, one use | Ceremony kind, identity/session, context and cryptographic verification |
+| Pending TOTP enrollment | Five minutes, fewer than five failed confirmation attempts | Session-bound encrypted setup row |
+| Recent factor verification | Five minutes | Sensitive-operation server guard |
+| TOTP clock acceptance | Current step or one adjacent 30-second step | Strictly increasing accepted counter |
+| Recovery set | Eight codes when generated | Hash-only storage; each code consumed once |
+| OAuth consent transaction | Five minutes | Current app and unused authorization record |
+| OAuth code | 90 seconds, one use | Client/callback/PKCE/source-session checks |
+| Application token | Ten minutes at most | Token expiry plus live source-console-session authority |
+| Website session | No later than its application token | Example/SDK expiry and local-session rechecks |
+
+A four-hour resource grant does not extend a 30-minute console session or ten-minute app token. When an authentication credential expires, the user signs in again; an independently still-valid grant can then be checked with the new credential. The prototype does not issue refresh tokens.
+
+## A safe first-factor setup example
+
+The following is a sequence of existing API actions; secret-bearing responses are intentionally described rather than copied into an example log:
+
+1. An operator provisions a private identity while the provider is stopped, then starts with `IAM_DEMO_MODE=false`.
+2. The user supplies their private password to `/api/auth/login`. An acceptable risk decision returns `session_scope:"factor_enrollment"` and an expiry five minutes away.
+3. Using that bearer, the user reconfirms their password through `/api/auth/reauth`. This supplies setup freshness while keeping enrollment restriction.
+4. For TOTP, call `/api/auth/totp/enroll`, scan the returned URI in the authenticator, then submit `{enrollment_id,code}` to `/api/auth/totp/confirm`. For passkeys, use the browser WebAuthn registration ceremony and the registration verify route.
+5. Store returned recovery codes privately. They are not recoverable from the provider later; generate a replacement set after fresh factor verification when necessary.
+6. Reload `/api/auth/me`. It now reports an ordinary session and enrolled factor; a protected resource still needs the separate reviewed grant.
+
+Never put an enrollment URI, TOTP secret, recovery set, credential response or bearer in screenshots, shared terminal transcripts or research result files. The provider's no-store headers reduce caching; the client still controls where it renders and saves returned material.
+
+## Recovering an interrupted session
+
+| Situation | Supported action | Authority consequence |
+| --- | --- | --- |
+| Session says `step_up_required` and a factor is available | Use TOTP/recovery step-up or passkey step-up | Rebinds current request context after successful possession proof |
+| Context changed and only password is available | Sign in again; enroll a factor where applicable | Password reconfirmation cannot clear changed-context gating |
+| Session expired or was revoked | Start fresh sign-in | Old bearer and app tokens dependent on that source session remain unusable |
+| TOTP code was already used | Wait for a later authenticator step or use another supported factor | Replayed counter cannot authenticate again |
+| All factors and recovery codes are lost | Explicit offline operator reprovisioning | Revokes sessions and resets factors; this is trusted administrator recovery |
+| Factor encryption key is lost | Recover the matching protected key backup or reprovision | A new random key cannot decrypt existing TOTP factors |
+| Passkey origin/RP configuration changed | Restore intended exact configuration or use a supported remaining factor | Existing keys cannot bypass origin/RP checks |
+
+The console stores its bearer in tab-scoped `sessionStorage`; a website example instead uses an HttpOnly random session cookie and server-held app credentials. These are different client designs. Tab scope reduces accidental cross-tab persistence but does not protect a console token from malicious same-origin JavaScript. Review the browser trust boundary in [SECURITY.md](SECURITY.md).
+
+Implementation references: [identity.py](../backend/app/identity.py) owns factor/session enforcement, [security.py](../backend/app/security.py) owns context/TOTP primitives, [main.py](../backend/app/main.py) owns password login/challenges, and [store.py](../backend/app/store.py) owns session/token storage. [DATA_MODEL.md](DATA_MODEL.md) describes all persistent factor and binding records.

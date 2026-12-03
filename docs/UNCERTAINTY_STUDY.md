@@ -4,6 +4,26 @@ This separate experiment asks whether uncertainty sets can reduce direct allows 
 
 The measured artifact is [`experiments/uncertainty-study.json`](../experiments/uncertainty-study.json); the executable protocol is [`experiments/uncertainty_study.py`](../experiments/uncertainty_study.py). Original papers, existing result files, runtime model artifacts and research assets remain unchanged.
 
+## Read the method as a sequence
+
+Conformal prediction returns a **set of possible labels**, rather than an additional permission. A set containing only legitimate allows the original baseline's direct-allow decision to stand. Ambiguous, empty or suspicious sets add verification. Learning, probability calibration, policy selection, set calibration and testing use separate rows.
+
+```mermaid
+flowchart TD
+    S["Generate 12,000 events for one fixed seed"] --> T["First 6,000: fit LR/RF blend"]
+    T --> P["Next 1,000: fit probability sigmoid"]
+    P --> V["Next 1,000: select probability map and baseline threshold"]
+    V --> C["Next 2,000: calibrate prediction sets"]
+    C --> F["Freeze all model, policy and set parameters"]
+    F --> I["Last 2,000: IID test"]
+    F --> X["Fixed shifted samples and paired telemetry mask"]
+    I --> B["Compare baseline, two gates and always-challenge"]
+    X --> B
+    B --> R["Report detection, friction, coverage and regressions"]
+```
+
+For example, if the baseline allows an event and its set is `{legitimate}`, the gate also allows it. If its set is `{legitimate, suspicious}`, the gate requires step-up. If the baseline already requires verification, a set cannot undo that requirement. These are evaluation decisions about extra verification; completing MFA and receiving a resource grant are separate server-controlled steps.
+
 ## Protocol fixed before the first run
 
 Five new seed identifiers are fixed: `20261101` through `20261105`. These integers are identifiers, not data-collection dates. Each run generates 12,000 events with the existing probabilistic ten-feature simulator and uses disjoint positional splits:
