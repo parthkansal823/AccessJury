@@ -1,5 +1,8 @@
-% IEEE conference bibliography for main.tex.
-% Entries mirror ../references.bib and the manuscript reference list [1]-[17].
+% IEEE conference bibliography for main.tex (20 entries, all cited).
+% Checked on 3 December 2026 against publisher, DOI, RFC Editor, NIST and dataset pages.
+% Differs from ../references.bib: the original Platt and Isolation Forest papers replace two
+% scikit-learn documentation links; Freeman et al., FairAccess and Crosby-Wallach are added;
+% the conformal references cite their published versions.
 
 @techreport{rose2020zerotrust,
   author = {Rose, Scott and Borchert, Oliver and Mitchell, Stu and Connelly, Sean},
@@ -24,6 +27,15 @@
   url = {https://doi.org/10.1145/3546069}
 }
 
+@inproceedings{freeman2016authenticity,
+  author = {Freeman, David Mandell and Jain, Sakshi and D{\"u}rmuth, Markus and Biggio, Battista and Giacinto, Giorgio},
+  title = {Who Are You? {A} Statistical Approach to Measuring User Authenticity},
+  booktitle = {Proc. Network and Distributed System Security Symposium (NDSS)},
+  address = {San Diego, CA, USA},
+  year = {2016},
+  doi = {10.14722/ndss.2016.23240}
+}
+
 @techreport{rfc7636,
   author = {Sakimura, Nat and Bradley, John and Agarwal, Naveen},
   title = {Proof Key for Code Exchange by {OAuth} Public Clients},
@@ -32,7 +44,7 @@
   number = {7636},
   year = {2015},
   doi = {10.17487/RFC7636},
-  url = {https://www.rfc-editor.org/info/rfc7636/}
+  url = {https://www.rfc-editor.org/info/rfc7636}
 }
 
 @techreport{rfc9700,
@@ -43,70 +55,97 @@
   number = {9700},
   year = {2025},
   doi = {10.17487/RFC9700},
-  url = {https://www.rfc-editor.org/info/rfc9700/}
+  url = {https://www.rfc-editor.org/info/rfc9700}
 }
 
 @misc{openidcore,
-  author = {{OpenID Foundation}},
+  author = {Sakimura, Nat and Bradley, John and Jones, Michael B. and de Medeiros, Breno and Mortimore, Chuck},
   title = {{OpenID Connect Core} 1.0 Incorporating Errata Set 2},
-  howpublished = {Specification},
+  howpublished = {OpenID Foundation specification},
+  year = {2023},
   url = {https://openid.net/specs/openid-connect-core-1_0.html},
-  note = {Accessed: Oct. 10, 2026}
+  note = {Accessed: Dec. 3, 2026}
 }
 
 @inproceedings{zisad2026llmac,
   author = {Zisad, Sharif Noor and Hasan, Ragib},
   title = {{LLMAC}: A Global and Explainable Access Control Framework with Large Language Model},
-  booktitle = {Proc. IEEE Consumer Communications and Networking Conference (CCNC)},
+  booktitle = {Proc. 2026 IEEE 23rd Consumer Communications \& Networking Conference (CCNC)},
+  pages = {1--6},
   year = {2026},
   doi = {10.1109/CCNC65079.2026.11366514}
 }
 
-@misc{sklearncalibration,
-  author = {{Scikit-learn developers}},
-  title = {Probability Calibration, scikit-learn 1.9.1 Documentation},
-  url = {https://scikit-learn.org/stable/modules/calibration.html},
-  note = {Accessed: Oct. 10, 2026}
-}
-
 @misc{rbadataset,
-  author = {{DAS Group}},
+  author = {Wiefling, Stephan and J{\o}rgensen, Paul Ren{\'e} and Thunem, Sigurd and Lo Iacono, Luigi},
   title = {Login Data Set for Risk-Based Authentication},
   howpublished = {Creator-synthesized research dataset, CC BY 4.0},
   url = {https://github.com/das-group/rba-dataset},
-  note = {Accessed: Oct. 10, 2026}
+  note = {Accessed: Dec. 3, 2026}
+}
+
+@article{ouaddah2016fairaccess,
+  author = {Ouaddah, Aafaf and Abou Elkalam, Anas and Ait Ouahman, Abdellah},
+  title = {{FairAccess}: A New Blockchain-Based Access Control Framework for the {Internet of Things}},
+  journal = {Security and Communication Networks},
+  volume = {9},
+  number = {18},
+  pages = {5943--5964},
+  year = {2016},
+  doi = {10.1002/sec.1748}
+}
+
+@inproceedings{crosby2009tamper,
+  author = {Crosby, Scott A. and Wallach, Dan S.},
+  title = {Efficient Data Structures for Tamper-Evident Logging},
+  booktitle = {Proc. 18th USENIX Security Symposium},
+  address = {Montreal, QC, Canada},
+  pages = {317--334},
+  year = {2009}
 }
 
 @misc{ethereumcontracts,
   author = {{Ethereum.org}},
   title = {Introduction to Smart Contracts},
   url = {https://ethereum.org/developers/docs/smart-contracts/},
-  note = {Accessed: Oct. 10, 2026}
+  note = {Accessed: Dec. 3, 2026}
 }
 
 @misc{dockersecurity,
   author = {{Docker}},
-  title = {Docker Engine Security},
+  title = {{Docker Engine} Security},
   url = {https://docs.docker.com/engine/security/},
-  note = {Accessed: Oct. 10, 2026}
+  note = {Accessed: Dec. 3, 2026}
 }
 
-@misc{angelopoulos2021gentle,
+@incollection{platt1999probabilistic,
+  author = {Platt, John C.},
+  title = {Probabilistic Outputs for Support Vector Machines and Comparisons to Regularized Likelihood Methods},
+  booktitle = {Advances in Large Margin Classifiers},
+  editor = {Smola, Alexander J. and Bartlett, Peter L. and Sch{\"o}lkopf, Bernhard and Schuurmans, Dale},
+  publisher = {MIT Press},
+  address = {Cambridge, MA, USA},
+  pages = {61--74},
+  year = {1999}
+}
+
+@article{angelopoulos2021gentle,
   author = {Angelopoulos, Anastasios N. and Bates, Stephen},
-  title = {A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification},
-  howpublished = {arXiv:2107.07511},
-  year = {2021},
-  url = {https://arxiv.org/abs/2107.07511},
-  note = {Revised 2022}
+  title = {Conformal Prediction: A Gentle Introduction},
+  journal = {Foundations and Trends in Machine Learning},
+  volume = {16},
+  number = {4},
+  pages = {494--591},
+  year = {2023},
+  doi = {10.1561/2200000101}
 }
 
-@misc{tibshirani2019covariate,
+@inproceedings{tibshirani2019covariate,
   author = {Tibshirani, Ryan J. and Barber, Rina Foygel and Cand{\`e}s, Emmanuel J. and Ramdas, Aaditya},
   title = {Conformal Prediction Under Covariate Shift},
-  howpublished = {arXiv:1904.06019},
-  year = {2019},
-  url = {https://arxiv.org/abs/1904.06019},
-  note = {Revised 2020}
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume = {32},
+  year = {2019}
 }
 
 @misc{kent2015lanl,
@@ -132,16 +171,20 @@
 @inproceedings{heard2016dirichlet,
   author = {Heard, Nicholas A. and Rubin-Delanchy, Patrick},
   title = {Network-Wide Anomaly Detection via the {Dirichlet} Process},
-  booktitle = {Proc. IEEE Conference on Intelligence and Security Informatics (ISI)},
+  booktitle = {Proc. 2016 IEEE Conference on Intelligence and Security Informatics (ISI)},
+  pages = {220--224},
   year = {2016},
   doi = {10.1109/ISI.2016.7745478}
 }
 
-@misc{sklearnisolation,
-  author = {{Scikit-learn developers}},
-  title = {{IsolationForest} and {ParameterGrid}, scikit-learn 1.9.1 Documentation},
-  url = {https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html},
-  note = {Accessed: Oct. 21, 2026}
+@inproceedings{liu2008isolation,
+  author = {Liu, Fei Tony and Ting, Kai Ming and Zhou, Zhi-Hua},
+  title = {Isolation Forest},
+  booktitle = {Proc. 8th IEEE International Conference on Data Mining (ICDM)},
+  address = {Pisa, Italy},
+  pages = {413--422},
+  year = {2008},
+  doi = {10.1109/ICDM.2008.17}
 }
 
 @techreport{rfc9162,
