@@ -142,18 +142,15 @@ The latest studies add [five complete retraining runs](experiments/risk-protocol
 | `experiments/` | Reproducible model evaluation and measured result reports |
 | `research/` | 31 preserved originals arranged by type |
 | `docs/` | Architecture, API, security, research, development and roadmap |
-| `scripts/` | Setup/dev/checks and bounded agent context |
-| `.codex/` | Project agents and reviewable lifecycle hook configuration |
+| `scripts/` | Setup, dev and check scripts |
 
 All original paper, proposal, report, slide and diagram filenames were preserved. [RESEARCH_INDEX.md](docs/RESEARCH_INDEX.md) maps every old location to its new location with a SHA-256 manifest. No original paper content was edited.
 
 ## Developer setup
 
-`setup.ps1` installs dependencies and sets the repository's Git hook path. Pre-commit checks staged syntax/secrets; pre-push runs relevant tests/build. The project includes short root/scoped `AGENTS.md` instructions and focused agent profiles without overriding your chosen model.
+`setup.ps1` installs dependencies and sets the repository's Git hook path. Pre-commit checks staged syntax/secrets; pre-push runs relevant tests/build.
 
-Codex lifecycle hooks restore at most 4,000 characters of curated context at session start/resume/compaction. Review and trust the project hook definitions through `/hooks` before relying on them. Files alone do not activate Codex hooks. See the [official hook guide](https://learn.chatgpt.com/docs/hooks).
-
-Source changes and Git commits remain yours to review and commit. Do not deploy this research prototype as a production identity provider without the work in [SECURITY.md](docs/SECURITY.md).
+Do not deploy this research prototype as a production identity provider without the work in [SECURITY.md](docs/SECURITY.md).
 
 ## License & Usage
 
